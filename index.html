@@ -3,368 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>바르셀로나 → 밀라노</title>
-<meta name="claude:search" content="바르셀로나에서 니스, 모나코, 코트다쥐르를 거쳐 밀라노와 근교까지 이어지는 여행 일정을 실제 지도 위에 보여주는 한 화면짜리 페이지. 전체 경로를 이동 수단별 색으로 보고, 날짜를 고르면 그날 들르는 장소가 번호 순서대로 지도와 목록에 나타나며 Google 지도 길찾기로 열 수 있다. 연회색 바탕, 모서리 눈금이 있는 정사각 지도, 알약 버튼의 깔끔한 여행 루트맵.">
+<title>여행 지도</title>
+<meta name="description" content="다녀온 여행과 갈 여행을 지도로 모은 곳">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/complete/woff2/WantedSansVariable.woff2">
-<style>
-@font-face{font-family:TripSans;src:url("https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/complete/woff2/WantedSansVariable.woff2") format("woff2");font-weight:300 900;font-display:swap}
-@font-face{font-family:TripMap;src:url("https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/complete/woff2/WantedSansVariable.woff2") format("woff2");font-weight:650;font-display:swap}
-</style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="app/app.css">
+<script>
+/* 예전 주소 /travelmap/#day-3 은 바르셀로나 → 밀라노로 이어 줌 */
+if(/^#(all|day-\d+)$/.test(location.hash))location.replace('barcelona-milano/'+location.hash);
+</script>
 <style>
-/* VOICE: 사용자 사이트(ZoomOut Geo)와 같은 결 — 조용하고 기능적인 지도 우선 화면
-   IDEA: 한 화면 격자: 머리 / 정사각 지도 + 정거장 목록 / 아래 링크 줄
-   PICTURE: 모서리 눈금 안의 정사각 지도, 아래쪽 어두운 그라데이션에 그날 도시 이름
-   COLOUR and TYPE: --bg #e9eef2, --ink #14202b, Pretendard + Bricolage Grotesque
-   LAYOUT: 가로 화면은 지도 | 패널, 세로 화면은 머리 · 지도 · 패널 · 링크 */
-:root{--bg:#e9eef2;--surface:#f8fafb;--ink:#14202b;--muted:#5d6b77;--line:#d3dce3;--focus:#2a5bd7;--map-bg:#e4e8e7;--amber:#f2b632;--amber-soft:#fdf1d6;
-  --sans:TripSans,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;--display:var(--sans);
-  --e-io:cubic-bezier(.65,0,.35,1);--e-out:cubic-bezier(.22,1,.36,1);--e-spring:cubic-bezier(.34,1.4,.5,1);color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f161c;--surface:#17212a;--ink:#e7edf2;--muted:#93a2ae;--line:#26333e;--focus:#7aa2ff;--amber-soft:#3a2f14;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#0f161c;--surface:#17212a;--ink:#e7edf2;--muted:#93a2ae;--line:#26333e;--focus:#7aa2ff;--amber-soft:#3a2f14;color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow:hidden}
-button,a{font:inherit;color:inherit}button{cursor:pointer}[hidden]{display:none!important}
-:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-html,*{-webkit-tap-highlight-color:transparent}
-@media (hover:none){button:not(:disabled):active,a:active{opacity:.6}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.app{grid-template-rows:auto minmax(0,1fr);grid-template-areas:"head head" "map panel"}
+.trips{list-style:none;margin:0;padding:0;overflow-y:auto;border-top:1.5px solid var(--ink)}
+.trips li{border-bottom:1px solid var(--line);animation:slideIn .45s var(--e-out) both}
+.trips a{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 14px;padding:16px 8px;text-decoration:none;border-radius:6px;transition:background .2s}
+.trips b{font-size:20px;font-weight:700;letter-spacing:-.02em;line-height:1.3}
+.trips span{color:var(--muted);font-size:14.5px;grid-column:1}
+.trips svg{grid-column:2;grid-row:1/4;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s var(--e-out)}
+.trips a:active svg{transform:translateX(3px)}
+@media (hover:hover){.trips a:hover{background:var(--surface)}.trips a:hover svg{transform:translateX(3px)}}
+@media (max-aspect-ratio:1/1){.app{grid-template-rows:auto minmax(0,1fr) minmax(120px,42vh);grid-template-areas:"head" "map" "panel"}}
 </style>
 </head>
 <body>
-<style>
-.app{height:100%;max-width:1240px;margin:0 auto;padding:clamp(12px,2.6vh,28px) clamp(16px,3vw,36px) clamp(8px,1.8vh,18px);display:grid;
-  grid-template-columns:minmax(0,1.2fr) minmax(280px,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head head" "map panel" "foot foot";gap:clamp(10px,2.2vh,22px) clamp(20px,3vw,44px)}
-header{grid-area:head;display:flex;align-items:center;justify-content:space-between;gap:16px}
-.title-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-h1{font-weight:700;font-size:clamp(21px,2.8vw,34px);letter-spacing:-.03em;line-height:1.1;margin:0;white-space:nowrap}
-.brand-sub{display:inline-block;margin-left:.5em;font-size:.46em;font-weight:500;letter-spacing:0;color:var(--muted);vertical-align:.1em}
-.qnum{font-weight:700;font-size:clamp(21px,2.8vw,34px);letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
-.qnum small{font-size:.5em;color:var(--muted);font-weight:500;margin-left:4px}
-.mode{position:relative;display:inline-flex;border:1.5px solid var(--ink);border-radius:999px;padding:2px;gap:2px}
-.mode-pill{position:absolute;top:2px;bottom:2px;left:2px;width:0;border-radius:999px;background:var(--ink);pointer-events:none;transition:left .34s cubic-bezier(.34,1.35,.5,1),width .34s cubic-bezier(.34,1.35,.5,1)}
-.mode button{position:relative;z-index:1;border:0;background:transparent;border-radius:999px;padding:3px 12px;font-family:var(--display);font-weight:500;font-size:15px;transition:color .3s var(--e-out)}
-.mode button[aria-pressed=true]{color:var(--surface)}
-</style>
 <div class="app">
-  <header>
-    <div class="title-row">
-      <h1>Barcelona → Milano<span class="brand-sub">1/8 – 1/21</span></h1>
-      <div class="mode" role="group" aria-label="보기"><span class="mode-pill" id="pill" aria-hidden="true"></span><button data-v="all" aria-pressed="true">전체</button><button data-v="day" aria-pressed="false">날짜별</button></div>
-    </div>
-    <div class="qnum" id="qnum"></div>
-  </header>
-
-<style>
-.map-cell{grid-area:map;container-type:size;min-height:0;padding:9px;display:flex;align-items:flex-start;justify-content:flex-start}
-.map-wrap{position:relative;width:min(100cqw,100cqh);height:min(100cqw,100cqh);isolation:isolate}
-.map-box{position:absolute;inset:0;border-radius:6px;overflow:hidden;background:var(--map-bg)}
-#map{position:absolute;inset:0}
-.tick{position:absolute;width:22px;height:22px;border-color:var(--ink);border-style:solid;border-width:0;z-index:5;pointer-events:none}
-.tick.tl{top:-8px;left:-8px;border-top-width:2px;border-left-width:2px}.tick.tr{top:-8px;right:-8px;border-top-width:2px;border-right-width:2px}
-.tick.bl{bottom:-8px;left:-8px;border-bottom-width:2px;border-left-width:2px}.tick.br{bottom:-8px;right:-8px;border-bottom-width:2px;border-right-width:2px}
-.zoomctl{position:absolute;top:12px;right:12px;z-index:6;display:flex;flex-direction:column;gap:6px}
-.zoomctl button{position:relative;width:28px;height:28px;padding:0;display:grid;place-items:center;border-radius:5px;border:0;background:rgba(10,18,24,.6);color:#fff;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-.zoomctl button::after{content:"";position:absolute;inset:-3px -8px}
-.zoomctl svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.zoomctl .in{display:none}.full .zoomctl .in{display:inline}.full .zoomctl .out{display:none}
-.map-cell.full{position:fixed;inset:0;padding:0;z-index:4000;background:var(--map-bg)}
-.full .map-wrap{width:100%;height:100%}.full .map-box{border-radius:0}.full .tick{display:none}
-.load{position:absolute;right:58px;top:12px;z-index:6;padding:3px 10px;border-radius:6px;background:rgba(10,18,24,.6);color:#fff;font-size:13px}
-</style>
+  <header><h1>여행 지도</h1></header>
   <div class="map-cell">
     <div class="map-wrap">
       <span class="tick tl"></span><span class="tick tr"></span><span class="tick bl"></span><span class="tick br"></span>
-      <div class="map-box">
-        <div id="map" role="region" aria-label="여행 지도"></div>
-        <div class="zoomctl"><button id="zFull" aria-label="전체화면"><svg viewBox="0 0 14 14" aria-hidden="true"><path class="out" d="M5 2H2v3M9 2h3v3M5 12H2V9M9 12h3V9"/><path class="in" d="M2 5h3V2M12 5H9V2M2 9h3v3M12 9H9v3"/></svg></button></div>
-        <div class="load" id="load">불러오는 중…</div>
-      </div>
+      <div class="map-box"><div id="map" role="region" aria-label="여행 지도"></div></div>
     </div>
   </div>
-
-<style>
-.panel{grid-area:panel;display:flex;flex-direction:column;min-height:0;gap:clamp(8px,1.6vh,14px);padding-top:9px}
-.score{display:flex;align-items:center;gap:16px}
-.score-num{font-family:var(--display);font-size:clamp(24px,3vw,30px);font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap}
-.bar{flex:1;height:12px;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(-45deg,var(--ink) 0 3px,transparent 3px 7px);transition:width .7s var(--e-out)}
-.dayline{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;font-size:15px;color:var(--muted);margin-top:-4px}
-.dayline b{color:var(--ink);font-weight:700;font-size:17px}
-.history{list-style:none;margin:0;padding:0 2px 0 0;flex:1;min-height:48px;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
-.history li{display:flex;align-items:center;gap:10px;padding:6px 4px;font-size:17px;border-radius:6px;animation:slideIn .45s var(--e-out) both}
-.history .tm{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;width:40px;flex:none;padding-top:1px}
-.history li[data-i]{align-items:flex-start}.history li[data-i] .g{white-space:normal;line-height:1.35}
-.history .loc{font-weight:400;color:var(--muted);font-size:14px}
-.history .nt{display:block;font-weight:400;font-size:14px;color:var(--muted)}
-.history li.ev{align-items:center;color:var(--muted);font-size:16px}.history li.ev .dot{flex:none;width:6px;height:6px;margin:0 8px;border-radius:50%;background:var(--muted);opacity:.6}
-.history li.leg{padding:1px 4px 1px 60px;gap:9px;font-size:13.5px;color:var(--muted);cursor:pointer;min-height:26px}
-.history li.leg::before{content:"";flex:none;width:3px;align-self:stretch;border-radius:2px;background:var(--c)}
-.history li.leg:hover{background:var(--surface);color:var(--ink)}
-.history li.leg a{margin-left:auto;padding:4px 10px;color:inherit;text-decoration:none;border-radius:6px}.history li.leg a:hover{color:var(--ink);background:var(--line)}
-.history li[data-i],.history li[data-day]{cursor:pointer}
-.history li.on,.history li[data-i]:hover,.history li[data-day]:hover{background:var(--surface)}
-.history .n{font-family:var(--display);color:var(--muted);font-variant-numeric:tabular-nums;min-width:2.2ch}
-.history .g{font-weight:650;letter-spacing:-.015em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.history .sub{color:var(--muted);font-size:14px;white-space:nowrap;margin-left:auto}
-.mark{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid;font-size:12px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
-.mark.d{color:var(--surface);border-color:var(--ink);background:var(--ink)}
-.mark.e{color:var(--surface);border-color:var(--ink);background:var(--ink)}
-.mark.t{color:var(--surface);border-color:var(--ink);background:var(--ink)}
-.mark.a{border-style:dashed}
-@keyframes slideIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.hint-line{display:flex;flex-direction:column;gap:4px;border-top:1.5px solid var(--ink);padding-top:10px}
-.hint-line div{font-size:15px;color:var(--muted)}.hint-line b{color:var(--ink);font-weight:600}
-.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--muted)}
-.legend i{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:5px}
-</style>
-  <section class="panel">
-    <div class="score"><div class="score-num" id="scoreNum"></div><div class="bar" aria-hidden="true"><i id="barFill"></i></div></div>
-    <div class="dayline" id="dayline" aria-live="polite"></div>
-    <ol class="history" id="st"></ol>
-    <div class="hint-line" id="memo"></div>
-  </section>
-
-<style>
-footer{grid-area:foot;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
-.left-actions{justify-self:start}.scope{justify-self:center}.right-actions{justify-self:end}
-.left-actions,.right-actions{display:flex;gap:clamp(10px,2vw,20px);align-items:center}
-.link{background:none;border:0;padding:6px 2px;font-size:clamp(15px,1.5vw,17px);font-weight:600;letter-spacing:-.01em;white-space:nowrap;text-decoration:none}
-.link:hover{text-decoration:underline;text-underline-offset:4px}
-.link:disabled{opacity:.35;cursor:default;text-decoration:none}
-.scope{background:none;border:0;font-size:clamp(15px,1.5vw,17px);font-weight:600;letter-spacing:-.01em;display:inline-flex;align-items:center;gap:8px;padding:6px 4px}
-.scope .txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.scope .caret{flex:none;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid currentColor}
-@media (max-aspect-ratio:1/1){
-  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"head" "map" "panel" "foot"}
-  .map-cell{justify-content:center}.panel{padding-top:0}
-  .history{flex:none;height:clamp(96px,24vh,260px)}.hint-line .legend.day{display:none}.hint-line{padding-top:6px;gap:0}.hint-line:has(>.legend.day:only-child){display:none}
-}
-@media (max-width:560px){
-  .mode button{padding:2px 9px;font-size:13px}.title-row{gap:10px}
-  footer{grid-template-columns:1fr auto;row-gap:0}footer .scope{grid-column:1/-1;grid-row:2;justify-self:center}
-}
-</style>
-  <footer>
-    <div class="left-actions"><button class="link" id="prev">← 이전</button><button class="link" id="next">다음 →</button></div>
-    <button class="scope" id="scopeBtn" aria-haspopup="dialog"><span class="txt" id="scopeTxt"></span><span class="caret"></span></button>
-    <div class="right-actions"><a class="link" id="gm" target="_blank" rel="noopener">Google 지도 ↗</a></div>
-  </footer>
+  <section class="panel"><ol class="trips" id="trips"></ol></section>
 </div>
-
-<style>
-.scrim{position:fixed;inset:0;background:rgba(8,14,20,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);z-index:5000;display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .3s ease}
-.scrim.open{opacity:1;pointer-events:auto}
-.sheet{background:var(--surface);color:var(--ink);border-radius:10px;width:min(620px,100%);max-height:min(88vh,780px);display:flex;flex-direction:column;transform:translateY(16px) scale(.96);transition:transform .35s var(--e-out);box-shadow:0 24px 60px rgba(0,0,0,.25)}
-.scrim.open .sheet{transform:none}
-.sheet-head{padding:22px 24px 8px;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
-.sheet-head h2{font-family:var(--display);font-size:26px;margin:0;letter-spacing:-.01em}
-.sheet-body{padding:6px 24px 18px;overflow-y:auto}
-.x{background:none;border:0;font-size:24px;line-height:1;padding:4px 8px;color:var(--muted)}
-.group{padding:14px 0;border-bottom:1px solid var(--line)}.group:last-child{border-bottom:0}
-.group h3{margin:0 0 10px;font-size:17px;font-weight:700}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{border:1.5px solid var(--line);background:transparent;border-radius:999px;padding:6px 12px;font-size:15px;transition:background .2s,border-color .2s,color .2s}
-.chip span{color:var(--muted);font-size:13px;margin-left:4px}
-.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--surface)}.chip[aria-pressed=true] span{color:inherit;opacity:.7}
-.muted{color:var(--muted);font-size:14px}
-</style>
-<div class="scrim" id="scrim" role="dialog" aria-modal="true" aria-labelledby="shTitle">
-  <div class="sheet">
-    <div class="sheet-head"><h2 id="shTitle">날짜 고르기</h2><button class="x" id="shX" aria-label="닫기">×</button></div>
-    <div class="sheet-body" id="shBody"></div>
-  </div>
-</div>
-
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script>
-{
-const T={"cities":{"bcn":["바르셀로나",41.387,2.17],"msr":["몬세라트",41.5933622,1.8374812],"gir":["지로나",41.9875086,2.8262735],"nce":["니스",43.7,7.265],"mco":["모나코",43.737,7.421],"eze":["에즈",43.72988,7.36222],"mnt":["망통",43.7728,7.501],"vtm":["벤티밀리아",43.7919113,7.6093274],"mil":["밀라노",45.4642,9.19],"lug":["루가노",46.0036289,8.9516442],"mnz":["몬차",45.5835996,9.2758497],"bgy":["베르가모",45.7040274,9.6628883],"com":["코모",45.811768,9.0836622]},"days":[{"n":1,"date":"1/8","wd":"금","city":"바르셀로나","cc":"es","flight":"인천 11:30 → 바르셀로나 18:25 · TW407","note":"","todo":[["▪","바르셀로나 항공권"],["▪","숙소"]],"s":[{"t":"18:30","k":"바르셀로나 공항 T1","l":"Aeroport de Barcelona-El Prat T1","ll":[41.289,2.0745],"e":1,"f":"t","n":"입국심사 · 수하물 수취"},{"t":"19:30","k":"카탈루냐 광장","l":"Plaça de Catalunya","ll":[41.38726,2.17105],"e":1,"f":"","n":"19:30에 공항 출발, A1 공항버스 45분","g":[["bus",45,0,"A1"]],"q":0},{"t":"20:00","k":"숙소","l":"Hotel Nouvel","ll":[41.38524,2.17165],"e":1,"f":"","n":"체크인 · 짐 두기","g":[["walk",4,0.31,""]],"q":0},{"t":"20:30","k":"카탈루냐 광장","l":"Plaça de Catalunya","ll":[41.38726,2.17105],"e":1,"f":"","n":"","g":[["walk",4,0.31,""]],"q":0},{"t":"22:00","k":"숙소","l":"Hotel Nouvel","ll":[41.38524,2.17165],"e":1,"f":"","n":"숙소 복귀","g":[["walk",4,0.31,""]],"q":0}],"x":[{"i":0,"t":"08:30","s":"공항으로 이동","c":"이동"},{"i":0,"t":"09:00","s":"인천공항 도착","c":"이동"},{"i":0,"t":"11:30","s":"인천 → 바르셀로나 (18:25 도착)","c":"항공"},{"i":4,"t":"21:00","s":"저녁","c":"식사"}],"skip":[0]},{"n":2,"date":"1/9","wd":"토","city":"바르셀로나","cc":"es","flight":"","note":"","todo":[["▪","마리트 가우디 투어"],["▪","Llums de Sant Pau"]],"s":[{"t":"07:00","k":"숙소","l":"Hotel Nouvel","ll":[41.38524,2.17165],"e":0,"f":"","n":"카사 바트요로 15분 이동"},{"t":"07:45","k":"카사 바트요","l":"Casa Batlló","ll":[41.39154,2.1647],"e":0,"f":"","n":"가우디 투어 시작 (18:00까지)","g":[["walk",14,1.07,""]],"q":0},{"t":"투어","k":"카사 밀라","l":"Casa Milà · La Pedrera","ll":[41.3954,2.16176],"e":0,"f":"","n":"","g":[["walk",7,0.54,""]],"q":0},{"t":"투어","k":"구엘 공원","l":"Park Güell","ll":[41.4135,2.1531],"e":0,"f":"","n":"","g":[["tour",9,3.24,""]],"q":0},{"t":"투어","k":"사그라다 파밀리아","l":"Sagrada Família","ll":[41.4035,2.17443],"e":0,"f":"","n":"","g":[["tour",7,3.43,""]],"q":0},{"t":"15:00","k":"로셀론 루프탑","l":"Sercotel Hotel Rosellón","ll":[41.40472,2.17282],"e":0,"f":"","n":"카페","g":[["walk",4,0.29,""]],"q":0},{"t":"18:00","k":"사그라다 파밀리아","l":"Sagrada Família","ll":[41.4035,2.17443],"e":1,"f":"","n":"점등식 (18:00 또는 18:30)","g":[["walk",4,0.29,""]],"q":0},{"t":"19:30","k":"산 파우 병원 빛 축제","l":"Recinte Modernista de Sant Pau","ll":[41.4117,2.1744],"e":1,"f":"","n":"19:00에 출발, 12분 이동","g":[["walk",13,0.96,""]],"q":0},{"t":"22:00","k":"바르셀로나 대성당","l":"Catedral de Barcelona","ll":[41.38463,2.17619],"e":1,"f":"","n":"","g":[["walk",50,3.71,""]],"q":0},{"t":"22:00","k":"산 필립 네리 광장","l":"Plaça de Sant Felip Neri","ll":[41.38338,2.1751],"e":1,"f":"","n":"","g":[["walk",3,0.21,""]],"q":0},{"t":"22:30","k":"비스베 다리","l":"Pont del Bisbe","ll":[41.38328,2.17644],"e":1,"f":"","n":"","g":[["walk",2,0.15,""]],"q":0},{"t":"22:30","k":"산 하우메 광장","l":"Plaça de Sant Jaume","ll":[41.38277,2.17685],"e":1,"f":"","n":"","g":[["walk",1,0.08,""]],"q":0},{"t":"22:30","k":"산타 마리아 델 마르 성당","l":"Santa Maria del Mar","ll":[41.38378,2.18201],"e":1,"f":"","n":"","g":[["walk",7,0.52,""]],"q":0},{"t":"23:00","k":"숙소","l":"Hotel Nouvel","ll":[41.38524,2.17165],"e":1,"f":"","n":"숙소 복귀","g":[["walk",15,1.11,""]],"q":0}],"x":[{"i":0,"t":"06:00","s":"기상","c":"숙소"},{"i":5,"t":"14:00","s":"점심","c":"식사"},{"i":8,"t":"21:00","s":"저녁","c":"식사"}],"skip":[]},{"n":3,"date":"1/10","wd":"일","city":"바르셀로나","cc":"es","flight":"","note":"","todo":[],"s":[{"t":"09:00","k":"숙소","l":"Hotel Nouvel","ll":[41.38524,2.17165],"e":0,"f":"","n":""},{"t":"09:00","k":"람블라스 거리","l":"La Rambla","ll":[41.3835,2.1709],"e":0,"f":"","n":"","g":[["walk",4,0.28,""]],"q":0},{"t":"09:00","k":"보케리아 시장","l":"Mercat de la Boqueria","ll":[41.38174,2.17155],"e":0,"f":"","n":"외부","g":[["walk",3,0.26,""]],"q":0},{"t":"10:00","k":"구엘 저택","l":"Palau Güell","ll":[41.37882,2.17423],"e":0,"f":"","n":"","g":[["walk",7,0.53,""]],"q":0},{"t":"11:30","k":"바르셀로네타 항구","l":"Port Vell · Barceloneta","ll":[41.379,2.1868],"e":0,"f":"a","n":"11:00에 이동 · 항구 산책","g":[["walk",20,1.48,""]],"q":0},{"t":"12:30","k":"시우타데야 공원","l":"Parc de la Ciutadella","ll":[41.38842,2.18625],"e":0,"f":"","n":"12:00에 산책 겸 이동","g":[["walk",18,1.36,""]],"q":0},{"t":"14:30","k":"개선문","l":"Arc de Triomf","ll":[41.39104,2.18064],"e":0,"f":"","n":"","g":[["walk",9,0.69,""]],"q":0},{"t":"15:30","k":"바르셀로나 디자인 미술관","l":"Museu del Disseny","ll":[41.4026,2.18805],"e":0,"f":"","n":"15:00에 토레 글로리에스로 지하철 10분","g":[["walk",1,0.09,""],["metro",0,0,"L1"],["walk",6,0.42,""]],"q":0},{"t":"17:00","k":"토레 글로리에스 전망대","l":"Mirador Torre Glòries","ll":[41.40352,2.18952],"e":1,"f":"","n":"일몰 17:41","g":[["walk",4,0.27,""]],"q":0},{"t":"18:00","k":"글로리에스 공원","l":"Parc de les Glòries","ll":[41.40406,2.18589],"e":1,"f":"","n":"공원과 주변 카페","g":[["walk",6,0.47,""]],"q":0},{"t":"19:00","k":"웨스트필드 글로리에스","l":"Westfield Glòries","ll":[41.40542,2.19154],"e":1,"f":"","n":"쇼핑","g":[["walk",9,0.68,""]],"q":0},{"t":"22:30","k":"숙소","l":"Hotel Nouvel","ll":[41.38524,2.17165],"e":1,"f":"","n":"숙소 복귀","g":[["walk",42,3.17,""]],"q":0}],"x":[{"i":0,"t":"08:00","s":"기상","c":"숙소"},{"i":6,"t":"13:00","s":"점심","c":"식사"},{"i":11,"t":"21:00","s":"저녁","c":"식사"}],"skip":[]},{"n":4,"date":"1/11","wd":"월","city":"바르셀로나","cc":"es","flight":"","note":"","todo":[],"s":[{"t":"08:30","k":"숙소","l":"Hotel Nouvel","ll":[41.38524,2.17165],"e":0,"f":"","n":""},{"t":"09:00","k":"카탈루냐 음악당","l":"Palau de la Música Catalana","ll":[41.38758,2.17523],"e":0,"f":"","n":"7분 이동","g":[["walk",7,0.51,""]],"q":0},{"t":"10:00","k":"산타 카테리나 시장","l":"Mercat de Santa Caterina","ll":[41.38614,2.1785],"e":0,"f":"","n":"","g":[["walk",6,0.42,""]],"q":0},{"t":"11:00","k":"보케리아 시장","l":"Mercat de la Boqueria","ll":[41.38174,2.17155],"e":0,"f":"","n":"10:30에 이동","g":[["walk",13,0.97,""]],"q":0},{"t":"11:00","k":"리세우 대극장","l":"Gran Teatre del Liceu","ll":[41.38024,2.1734],"e":0,"f":"","n":"외관","g":[["walk",4,0.33,""]],"q":0},{"t":"12:00","k":"스포티파이 캄 노우","l":"Spotify Camp Nou","ll":[41.38088,2.12282],"e":0,"f":"","n":"11:30에 이동","g":[["walk",1,0.11,""],["metro",0,0,"L3"],["walk",19,1.42,""]],"q":1},{"t":"15:30","k":"라스 아레나스","l":"Arenas de Barcelona","ll":[41.3763,2.1493],"e":0,"f":"","n":"15:00에 에스파냐 광장으로 이동","g":[["walk",44,3.3,""]],"q":0},{"t":"16:00","k":"베네치안 타워","l":"Torres Venecianes","ll":[41.3741,2.14997],"e":0,"f":"","n":"","g":[["walk",5,0.35,""]],"q":0},{"t":"16:00","k":"몬주익 분수","l":"Font Màgica de Montjuïc","ll":[41.37116,2.15174],"e":0,"f":"","n":"","g":[["walk",5,0.36,""]],"q":0},{"t":"16:00","k":"카탈루냐 미술관","l":"Museu Nacional d’Art de Catalunya","ll":[41.3686,2.15346],"e":0,"f":"","n":"","g":[["walk",6,0.42,""]],"q":0},{"t":"17:00","k":"몬주익 성","l":"Castell de Montjuïc","ll":[41.36338,2.16614],"e":1,"f":"","n":"16:30에 이동, 버스 20분 또는 도보 30분 (날씨 보고) · 일몰 17:42","g":[["walk",6,0.48,""],["bus",20,0,"150"],["walk",4,0.34,""]],"q":0},{"t":"18:00","k":"푸니쿨라역","l":"Parc de Montjuïc","ll":[41.369,2.1637],"e":1,"f":"t","n":"케이블카 20분","g":[["cable",20,0,"Telefèric"]],"q":0},{"t":"18:30","k":"살츠 테라사 바","l":"Salts Montjuïc","ll":[41.3695,2.1666],"e":1,"f":"","n":"카페","g":[["walk",4,0.27,""]],"q":0},{"t":"20:00","k":"산 안토니 시장","l":"Mercat de Sant Antoni","ll":[41.37863,2.16205],"e":1,"f":"","n":"19:30에 이동, 푸니쿨라 + 도보 20분","g":[["walk",4,0.28,""],["funi",0,0,"Funicular de Montjuïc"],["walk",15,1.1,""]],"q":0},{"t":"22:00","k":"숙소","l":"Hotel Nouvel","ll":[41.38524,2.17165],"e":1,"f":"","n":"숙소 복귀","g":[["walk",17,1.3,""]],"q":0}],"x":[{"i":0,"t":"08:00","s":"기상","c":"숙소"},{"i":6,"t":"14:00","s":"점심","c":"식사"},{"i":14,"t":"21:00","s":"저녁","c":"식사"}],"skip":[]},{"n":5,"date":"1/12","wd":"화","city":"몬세라트 · 지로나","cc":"es","flight":"","note":"","todo":[["▪","마리트 몬세라트 투어"]],"s":[{"t":"07:00","k":"숙소","l":"Hotel Nouvel","ll":[41.38524,2.17165],"e":0,"f":"","n":"샤넬로 20분 이동"},{"t":"07:30","k":"샤넬 앞 (투어 집합)","l":"Chanel, Passeig de Gràcia","ll":[41.39353,2.16375],"e":0,"f":"","n":"몬세라트 · 지로나 투어 시작","g":[["walk",17,1.25,""]],"q":0},{"t":"투어","k":"몬세라트","l":"Monestir de Montserrat","ll":[41.59336,1.83748],"e":0,"f":"","n":"","g":[["tour",59,59.55,""]],"q":0},{"t":"투어","k":"지로나","l":"Girona","ll":[41.98751,2.82627],"e":0,"f":"","n":"","g":[["tour",110,137.01,""]],"q":0},{"t":"투어","k":"샤넬 앞 (투어 집합)","l":"Chanel, Passeig de Gràcia","ll":[41.39353,2.16375],"e":0,"f":"","n":"해산 장소 추정","g":[["tour",83,102.44,""]],"q":0},{"t":"19:00","k":"숙소","l":"Hotel Nouvel","ll":[41.38524,2.17165],"e":1,"f":"","n":"숙소 복귀","g":[["walk",17,1.25,""]],"q":0}],"x":[{"i":0,"t":"06:00","s":"기상","c":"숙소"},{"i":6,"t":"20:00","s":"빠른 취침","c":"숙소"}],"skip":[]},{"n":6,"date":"1/13","wd":"수","city":"니스","cc":"fr","flight":"바르셀로나 07:00 → 니스 08:20 · IB5474","note":"","todo":[["▪","숙소"],["▪","바르샤→니스 항공권"]],"s":[{"t":"04:30","k":"숙소","l":"Hotel Nouvel","ll":[41.38524,2.17165],"e":0,"f":"","n":""},{"t":"05:00","k":"바르셀로나 공항 T1","l":"Aeroport de Barcelona-El Prat T1","ll":[41.289,2.0745],"e":0,"f":"t","n":"택시 30분","g":[["car",21,17.6,""]],"q":0},{"t":"08:20","k":"니스 공항","l":"Aéroport Nice Côte d’Azur","ll":[43.6653,7.2125],"e":0,"f":"t","n":"수하물 수취 (08:30)","g":[["fly",0,0,""]],"q":0},{"t":"10:00","k":"숙소","l":"Hôtel Le Grimaldi by HappyCulture","ll":[43.69918,7.26477],"e":0,"f":"","n":"09:30에 트램 30분 · 짐 두기","g":[["tram",27,0,"L2"],["walk",3,0,""]],"q":0},{"t":"10:30","k":"마세나 광장","l":"Place Masséna","ll":[43.69695,7.27032],"e":0,"f":"","n":"","g":[["walk",10,0.76,""]],"q":0},{"t":"11:00","k":"쿠르 살레야 시장","l":"Cours Saleya","ll":[43.69561,7.2751],"e":0,"f":"","n":"","g":[["walk",7,0.49,""]],"q":0},{"t":"14:00","k":"콜린 뒤 샤토","l":"Colline du Château","ll":[43.69465,7.2799],"e":0,"f":"","n":"","g":[["walk",8,0.56,""]],"q":0},{"t":"15:00","k":"니스 항구","l":"Port Lympia","ll":[43.6968,7.2845],"e":0,"f":"t","n":"항구 쪽으로 내려가서 해변으로","g":[["walk",13,0.98,""]],"q":0},{"t":"15:30","k":"니스 해변","l":"Plage des Ponchettes · Promenade des Anglais","ll":[43.695,7.269],"e":0,"f":"a","n":"","g":[["walk",21,1.61,""]],"q":0},{"t":"17:00","k":"구시가지 산책","l":"Vieux-Nice","ll":[43.69718,7.27628],"e":1,"f":"","n":"","g":[["walk",10,0.78,""]],"q":0},{"t":"20:00","k":"숙소","l":"Hôtel Le Grimaldi by HappyCulture","ll":[43.69918,7.26477],"e":1,"f":"","n":"숙소 복귀","g":[["walk",16,1.21,""]],"q":0}],"x":[{"i":0,"t":"04:00","s":"기상","c":"숙소"},{"i":6,"t":"12:00","s":"점심","c":"식사"},{"i":10,"t":"18:00","s":"저녁","c":"식사"},{"i":10,"t":"19:30","s":"슈퍼마켓","c":"쇼핑"}],"skip":[0,1,2]},{"n":7,"date":"1/14","wd":"목","city":"모나코","cc":"mc","flight":"","note":"","todo":[],"s":[{"t":"07:00","k":"숙소","l":"Hôtel Le Grimaldi by HappyCulture","ll":[43.69918,7.26477],"e":0,"f":"","n":""},{"t":"07:30","k":"보방역","l":"Vauban","ll":[43.71001,7.2866],"e":0,"f":"t","n":"도보 + 트램 20분","g":[["walk",7,0,""],["tram",10,0,"L1"]],"q":0},{"t":"08:00","k":"라 튀르비 (메리 정류장)","l":"Mairie, La Turbie","ll":[43.74522,7.39976],"e":0,"f":"t","n":"버스 30분","g":[["bus",30,0,"603"]],"q":0},{"t":"08:30","k":"몬테카를로 뷰포인트 · 테트 드 시앙","l":"Fort Masséna · Tête de Chien","ll":[43.73237,7.40265],"e":0,"f":"","n":"08:00에 도보 30분","g":[["walk",21,1.6,""]],"q":0},{"t":"10:30","k":"모나코 구시가지","l":"Monaco-Ville · Le Rocher","ll":[43.73025,7.42265],"e":0,"f":"","n":"09:30에 도보 이동 · 구시가지 산책","g":[["walk",58,4.63,""]],"q":0},{"t":"11:30","k":"모나코 왕궁 · 근위병 교대식","l":"Palais Princier de Monaco","ll":[43.73126,7.41982],"e":0,"f":"","n":"","g":[["walk",3,0.26,""]],"q":0},{"t":"14:00","k":"몬테카를로 카지노 광장","l":"Place du Casino","ll":[43.73936,7.42763],"e":0,"f":"","n":"13:30에 이동","g":[["walk",23,1.7,""]],"q":0},{"t":"14:00","k":"원 몬테카를로","l":"One Monte-Carlo","ll":[43.73976,7.42608],"e":0,"f":"","n":"","g":[["walk",2,0.16,""]],"q":0},{"t":"15:00","k":"카지노 정원 · 아프리칸 정원","l":"Jardins de la Petite Afrique","ll":[43.7402,7.4279],"e":0,"f":"","n":"","g":[["walk",3,0.2,""]],"q":0},{"t":"15:30","k":"페어몬트 뷰포인트","l":"Fairmont Hairpin","ll":[43.7406,7.4297],"e":0,"f":"","n":"","g":[["walk",4,0.26,""]],"q":0},{"t":"16:00","k":"루이 2세 터널","l":"Tunnel Louis II","ll":[43.7394,7.43],"e":0,"f":"","n":"","g":[["walk",3,0.2,""]],"q":0},{"t":"16:00","k":"누벨 시케인","l":"Nouvelle Chicane","ll":[43.737,7.4262],"e":0,"f":"a","n":"","g":[["walk",6,0.43,""]],"q":0},{"t":"16:00","k":"요트 클럽","l":"Yacht Club de Monaco","ll":[43.73748,7.4279],"e":0,"f":"","n":"","g":[["walk",2,0.15,""]],"q":0},{"t":"16:30","k":"왕자의 자동차 컬렉션","l":"Collection de Voitures de S.A.S. le Prince","ll":[43.73517,7.42157],"e":0,"f":"","n":"","g":[["walk",9,0.68,""]],"q":0},{"t":"19:00","k":"모나코 워터프론트","l":"Port Hercule","ll":[43.735,7.424],"e":1,"f":"a","n":"","g":[["walk",3,0.21,""]],"q":0},{"t":"19:30","k":"모나코역","l":"Gare de Monaco-Monte-Carlo","ll":[43.7385,7.419],"e":1,"f":"t","n":"","g":[["walk",11,0.84,""]],"q":0},{"t":"20:00","k":"숙소","l":"Hôtel Le Grimaldi by HappyCulture","ll":[43.69918,7.26477],"e":1,"f":"","n":"숙소 복귀","g":[["rail",23,0,"C3"],["walk",10,0,""]],"q":1}],"x":[{"i":0,"t":"06:00","s":"기상","c":"숙소"},{"i":6,"t":"12:00","s":"점심","c":"식사"},{"i":14,"t":"18:00","s":"저녁","c":"식사"}],"skip":[0,1,2,3,16]},{"n":8,"date":"1/15","wd":"금","city":"에즈 · 망통","cc":"fr","flight":"","note":"","todo":[],"s":[{"t":"08:30","k":"숙소","l":"Hôtel Le Grimaldi by HappyCulture","ll":[43.69918,7.26477],"e":0,"f":"","n":""},{"t":"09:00","k":"보방역","l":"Vauban","ll":[43.71001,7.2866],"e":0,"f":"t","n":"도보 + 트램 20분","g":[["walk",7,0,""],["tram",10,0,"L1"]],"q":0},{"t":"09:30","k":"에즈 마을","l":"Èze Village","ll":[43.72988,7.36222],"e":0,"f":"t","n":"버스 30분","g":[["bus",30,0,"602"]],"q":0},{"t":"10:00","k":"에즈 정원","l":"Jardin Exotique d’Èze","ll":[43.7282,7.36125],"e":0,"f":"","n":"정원, 마을 산책","g":[["walk",12,0.9,""]],"q":0},{"t":"12:00","k":"에즈역","l":"Gare d’Èze-sur-Mer","ll":[43.72233,7.35695],"e":0,"f":"t","n":"11:00에 니체의 길 (Chemin de Nietzsche) 하산","g":[["walk",29,2.35,""]],"q":0},{"t":"12:30","k":"망통역","l":"Gare de Menton","ll":[43.77443,7.49321],"e":0,"f":"t","n":"기차 30분","g":[["rail",22,0,"C3"]],"q":0},{"t":"12:30","k":"비오베 정원","l":"Jardins Biovès","ll":[43.77378,7.4977],"e":0,"f":"","n":"점심","g":[["walk",7,0.55,""]],"q":0},{"t":"14:00","k":"망통 해변 산책","l":"Promenade du Soleil","ll":[43.7728,7.501],"e":0,"f":"a","n":"해변으로 둘러서","g":[["walk",5,0.34,""]],"q":0},{"t":"14:30","k":"생미셸 성당","l":"Basilique Saint-Michel-Archange","ll":[43.77691,7.50711],"e":0,"f":"","n":"","g":[["walk",11,0.8,""]],"q":0},{"t":"15:00","k":"구시가지 · 비유 샤토 묘지","l":"Cimetière du Vieux-Château","ll":[43.77827,7.50565],"e":0,"f":"","n":"일몰 (16:30)","g":[["walk",7,0.5,""]],"q":0},{"t":"17:00","k":"망통역","l":"Gare de Menton","ll":[43.77443,7.49321],"e":1,"f":"t","n":"","g":[["walk",23,1.7,""]],"q":0},{"t":"17:50","k":"니스 리키에역","l":"Gare de Nice-Riquier","ll":[43.70555,7.29017],"e":1,"f":"t","n":"기차 50분","g":[["rail",35,0,"C3"]],"q":0},{"t":"18:00","k":"TNL 쇼핑센터","l":"Centre Commercial Nice TNL","ll":[43.70617,7.28608],"e":1,"f":"","n":"쇼핑","g":[["walk",4,0.31,""]],"q":0},{"t":"20:00","k":"마세나 광장","l":"Place Masséna","ll":[43.69695,7.27032],"e":1,"f":"","n":"해변 산책","g":[["walk",27,1.98,""]],"q":0},{"t":"21:00","k":"숙소","l":"Hôtel Le Grimaldi by HappyCulture","ll":[43.69918,7.26477],"e":1,"f":"","n":"","g":[["walk",10,0.76,""]],"q":0}],"x":[{"i":0,"t":"07:30","s":"기상","c":"숙소"},{"i":13,"t":"19:00","s":"저녁","c":"식사"}],"skip":[0,1,2,3,4,11,12,13,14]},{"n":9,"date":"1/16","wd":"토","city":"밀라노","cc":"it","flight":"벤티밀리아 10:59 → 밀라노 14:56 · IC745","note":"","todo":[["▪","벤티밀리아→밀라노 IC"],["▪","브랑카 타워 알아보기"],["▪","숙소"]],"s":[{"t":"08:00","k":"숙소","l":"Hôtel Le Grimaldi by HappyCulture","ll":[43.69918,7.26477],"e":0,"f":"","n":""},{"t":"08:30","k":"니스빌역","l":"Gare de Nice-Ville","ll":[43.70444,7.26159],"e":0,"f":"t","n":"08:00에 숙소 출발, 30분 이동","g":[["walk",10,0.74,""]],"q":0},{"t":"09:00","k":"벤티밀리아역","l":"Stazione di Ventimiglia","ll":[43.79191,7.60933],"e":0,"f":"t","n":"09:00에 니스빌역 출발","g":[["rail",55,0,"C3"]],"q":0},{"t":"14:56","k":"밀라노 중앙역","l":"Milano Centrale","ll":[45.48588,9.20426],"e":0,"f":"t","n":"10:59 출발 · IC745","g":[["rail",237,0,"IC"]],"q":0},{"t":"15:00","k":"두오모 광장","l":"Piazza del Duomo","ll":[45.46391,9.19064],"e":0,"f":"","n":"","g":[["metro",0,0,"M3"]],"q":0},{"t":"15:30","k":"숙소","l":"Hostmate Milano Freguglia-Guastalla","ll":[45.46186,9.20007],"e":0,"f":"","n":"체크인","g":[["walk",13,0.97,""]],"q":0},{"t":"16:30","k":"스포르체스코 성 · 셈피오네 공원","l":"Castello Sforzesco · Parco Sempione","ll":[45.4703,9.17809],"e":0,"f":"","n":"16:00에 30분 이동","g":[["walk",32,2.42,""]],"q":0},{"t":"17:00","k":"브랑카 타워","l":"Torre Branca","ll":[45.47329,9.17288],"e":1,"f":"","n":"전망대","g":[["walk",13,0.96,""]],"q":0},{"t":"17:30","k":"평화의 문","l":"Arco della Pace","ll":[45.47569,9.17242],"e":1,"f":"","n":"","g":[["walk",5,0.37,""]],"q":0},{"t":"18:00","k":"두오모 광장","l":"Piazza del Duomo","ll":[45.46391,9.19064],"e":1,"f":"","n":"두오모로 이동","g":[["walk",30,2.27,""]],"q":0},{"t":"20:00","k":"더 루프 밀라노","l":"The Roof Milano","ll":[45.4609,9.18868],"e":1,"f":"","n":"카페","g":[["walk",6,0.44,""]],"q":0},{"t":"21:00","k":"토레 벨라스카","l":"Torre Velasca","ll":[45.4599,9.19073],"e":1,"f":"","n":"","g":[["walk",3,0.25,""]],"q":0},{"t":"21:30","k":"숙소","l":"Hostmate Milano Freguglia-Guastalla","ll":[45.46186,9.20007],"e":1,"f":"","n":"숙소 복귀","g":[["walk",13,0.99,""]],"q":0}],"x":[{"i":0,"t":"07:00","s":"기상","c":"숙소"},{"i":3,"t":"10:00","s":"아점","c":"식사"},{"i":10,"t":"18:30","s":"저녁","c":"식사"}],"skip":[0,1,2,3]},{"n":10,"date":"1/17","wd":"일","city":"밀라노","cc":"it","flight":"","note":"","todo":[["▪","두오모 입장권"]],"s":[{"t":"09:00","k":"숙소","l":"Hostmate Milano Freguglia-Guastalla","ll":[45.46186,9.20007],"e":0,"f":"","n":""},{"t":"09:30","k":"밀라노 두오모","l":"Duomo di Milano","ll":[45.46417,9.19161],"e":0,"f":"","n":"10분 이동 · 11:00 두오모 미사","g":[["walk",13,1.0,""]],"q":0},{"t":"13:00","k":"갤러리아","l":"Galleria Vittorio Emanuele II","ll":[45.46568,9.19003],"e":0,"f":"","n":"","g":[["walk",5,0.34,""]],"q":0},{"t":"13:00","k":"레오나르도3","l":"Leonardo3 Museum","ll":[45.46653,9.18971],"e":0,"f":"","n":"","g":[["walk",2,0.12,""]],"q":0},{"t":"14:00","k":"스칼라 대극장","l":"Teatro alla Scala","ll":[45.4674,9.1893],"e":0,"f":"","n":"","g":[["walk",1,0.1,""]],"q":0},{"t":"15:00","k":"콰도로","l":"Quadrilatero della Moda","ll":[45.4692,9.1948],"e":0,"f":"","n":"쇼핑","g":[["walk",9,0.65,""]],"q":0},{"t":"16:00","k":"트레빌라파크","l":"","ll":[45.48452,9.19205],"e":0,"f":"a","n":"지하철 15분","g":[["walk",3,0.23,""],["metro",0,0,"M3"],["walk",11,0.81,""]],"q":0},{"t":"16:30","k":"시티라이프 · 하디드 레지던스","l":"CityLife · Residenze Hadid","ll":[45.47601,9.15739],"e":0,"f":"","n":"지하철 17분","g":[["walk",6,0.41,""],["metro",0,0,"M5"],["walk",4,0.28,""]],"q":0},{"t":"20:00","k":"나빌리오 운하","l":"Naviglio Grande","ll":[45.452,9.176],"e":1,"f":"","n":"19:30에 버스 40분 · 20:30 칵테일 바","g":[["bus",9,4.79,""]],"q":0},{"t":"21:00","k":"숙소","l":"Hostmate Milano Freguglia-Guastalla","ll":[45.46186,9.20007],"e":1,"f":"","n":"21:00에 출발, 지하철 30분","g":[["walk",8,0.61,""],["metro",0,0,"M2"],["metro",0,0,"M1"],["walk",15,1.15,""]],"q":0}],"x":[{"i":0,"t":"08:00","s":"기상","c":"숙소"},{"i":2,"t":"12:00","s":"점심","c":"식사"},{"i":8,"t":"18:00","s":"저녁","c":"식사"}],"skip":[]},{"n":11,"date":"1/18","wd":"월","city":"루가노","cc":"ch","flight":"","note":"","todo":[],"s":[{"t":"07:00","k":"숙소","l":"Hostmate Milano Freguglia-Guastalla","ll":[45.46186,9.20007],"e":0,"f":"","n":""},{"t":"09:00","k":"파라디소역","l":"Stazione di Lugano-Paradiso","ll":[45.98907,8.94587],"e":0,"f":"t","n":"기차 2시간","g":[["walk",15,1.15,""],["metro",0,0,"M3"],["rail",70,0,"RE80"]],"q":0},{"t":"11:00","k":"산 살바토레 산","l":"Monte San Salvatore","ll":[45.97723,8.94699],"e":0,"f":"","n":"09:00부터 등산 · 12:00 하산","g":[["walk",94,3.07,""]],"q":0},{"t":"13:30","k":"벨베데레 공원","l":"Giardino Belvedere","ll":[45.9995,8.95],"e":0,"f":"","n":"","g":[["walk",62,4.28,""]],"q":0},{"t":"15:00","k":"구시가지","l":"Piazza della Riforma","ll":[46.00363,8.95164],"e":0,"f":"","n":"","g":[["walk",8,0.57,""]],"q":0},{"t":"16:00","k":"치아니 공원","l":"Parco Ciani","ll":[46.00392,8.95993],"e":0,"f":"","n":"","g":[["walk",10,0.73,""]],"q":0},{"t":"17:00","k":"루가노역","l":"Stazione di Lugano","ll":[46.00506,8.94735],"e":1,"f":"t","n":"16:30에 이동","g":[["walk",17,1.27,""]],"q":0},{"t":"19:00","k":"두오모 광장","l":"Piazza del Duomo","ll":[45.46391,9.19064],"e":1,"f":"","n":"17:00에 루가노역 출발, 기차 2시간","g":[["rail",76,0,"RE80"],["metro",0,0,"M3"]],"q":0},{"t":"20:00","k":"숙소","l":"Hostmate Milano Freguglia-Guastalla","ll":[45.46186,9.20007],"e":1,"f":"","n":"","g":[["walk",13,0.97,""]],"q":0}],"x":[{"i":0,"t":"06:00","s":"기상","c":"숙소"},{"i":4,"t":"14:00","s":"점심","c":"식사"},{"i":8,"t":"19:00","s":"저녁","c":"식사"}],"skip":[0,7,8]},{"n":12,"date":"1/19","wd":"화","city":"몬차 · 베르가모","cc":"it","flight":"","note":"","todo":[["▪","몬차 서킷 투어"]],"s":[{"t":"07:30","k":"숙소","l":"Hostmate Milano Freguglia-Guastalla","ll":[45.46186,9.20007],"e":0,"f":"","n":""},{"t":"09:00","k":"몬차 서킷","l":"Autodromo Nazionale Monza","ll":[45.61911,9.28264],"e":0,"f":"","n":"07:30에 숙소 출발, 1.5시간 · 여유시간 후 10:00 서킷 투어","g":[["walk",15,1.15,""],["metro",0,0,"M3"],["rail",9,0,"RE80"],["bus",0,0,""]],"q":0},{"t":"11:00","k":"몬차 공원","l":"Parco di Monza","ll":[45.599,9.278],"e":0,"f":"","n":"공원, 오벌 트랙","g":[["walk",31,2.67,""]],"q":0},{"t":"13:30","k":"몬차 두오모","l":"Duomo di Monza","ll":[45.5836,9.27585],"e":0,"f":"","n":"","g":[["walk",30,2.2,""]],"q":0},{"t":"14:00","k":"베르가모역","l":"Stazione di Bergamo","ll":[45.69189,9.67494],"e":0,"f":"t","n":"14:00에 몬차 출발","g":[["walk",11,0.83,""],["rail",0,0,""]],"q":0},{"t":"15:00","k":"시타 알타","l":"Città Alta · Piazza Vecchia","ll":[45.70403,9.66289],"e":0,"f":"","n":"버스 + 푸니쿨라 20분","g":[["bus",4,2.3,""],["funi",0,0,""],["walk",3,0.24,""]],"q":0},{"t":"19:30","k":"베르가모역","l":"Stazione di Bergamo","ll":[45.69189,9.67494],"e":1,"f":"t","n":"푸니쿨라 + 버스 20분","g":[["walk",3,0.24,""],["funi",0,0,""],["bus",4,2.3,""]],"q":0},{"t":"20:00","k":"숙소","l":"Hostmate Milano Freguglia-Guastalla","ll":[45.46186,9.20007],"e":1,"f":"","n":"20:00에 베르가모역 출발, 1시간 10분","g":[["rail",0,0,""],["metro",0,0,"M3"],["walk",15,1.15,""]],"q":0}],"x":[{"i":0,"t":"06:30","s":"기상","c":"숙소"},{"i":3,"t":"12:00","s":"점심","c":"식사"},{"i":6,"t":"18:00","s":"저녁","c":"식사"}],"skip":[0,4,5,6,7]},{"n":13,"date":"1/20","wd":"수","city":"코모","cc":"it","flight":"","note":"","todo":[["▫","코모 1907 티켓"]],"s":[{"t":"09:00","k":"숙소","l":"Hostmate Milano Freguglia-Guastalla","ll":[45.46186,9.20007],"e":0,"f":"","n":""},{"t":"10:20","k":"코모역","l":"Como San Giovanni","ll":[45.80899,9.07305],"e":0,"f":"t","n":"기차 1시간 20분","g":[["walk",15,1.15,""],["metro",0,0,"M3"],["rail",40,0,"EC"]],"q":0},{"t":"11:00","k":"코모 두오모 · 구시가지","l":"Duomo di Como","ll":[45.81177,9.08366],"e":0,"f":"","n":"","g":[["walk",14,1.03,""]],"q":0},{"t":"14:00","k":"코모 뷰포인트","l":"Brunate","ll":[45.8191,9.0959],"e":0,"f":"a","n":"13:30에 셔틀로 올라가기","g":[["walk",12,0.89,""],["bus",13,7.61,""]],"q":0},{"t":"16:00","k":"올모 저택","l":"Villa Olmo","ll":[45.81888,9.06536],"e":0,"f":"","n":"15:30에 셔틀로 내려가기","g":[["bus",13,7.34,""],["walk",31,2.32,""]],"q":0},{"t":"17:30","k":"코모 스토어","l":"Como 1907 Store","ll":[45.81243,9.08235],"e":1,"f":"","n":"17:00에 구시가지로 이동","g":[["walk",26,1.95,""]],"q":0},{"t":"19:30","k":"코모 1907 경기장","l":"Stadio Giuseppe Sinigaglia","ll":[45.81383,9.07232],"e":1,"f":"","n":"경기장 주변","g":[["walk",13,1.01,""]],"q":0},{"t":"20:00","k":"코모역","l":"Como San Giovanni","ll":[45.80899,9.07305],"e":1,"f":"t","n":"코모역으로 이동","g":[["walk",12,0.91,""]],"q":0},{"t":"20:30","k":"숙소","l":"Hostmate Milano Freguglia-Guastalla","ll":[45.46186,9.20007],"e":1,"f":"","n":"20:30에 코모역 출발, 1시간 20분","g":[["rail",40,0,"EC"],["metro",0,0,"M3"],["walk",15,1.15,""]],"q":0}],"x":[{"i":0,"t":"08:00","s":"기상","c":"숙소"},{"i":3,"t":"12:00","s":"점심","c":"식사"},{"i":6,"t":"18:00","s":"저녁","c":"식사"}],"skip":[0,3,7,8]},{"n":14,"date":"1/21","wd":"목","city":"브뤼셀","cc":"be","flight":"밀라노 리나테 13:05 → 브뤼셀 14:40 · SN3148","note":"","todo":[["▪","상하이 항공권"]],"s":[{"t":"08:30","k":"숙소","l":"Hostmate Milano Freguglia-Guastalla","ll":[45.46186,9.20007],"e":0,"f":"","n":""},{"t":"09:00","k":"두오모 광장","l":"Piazza del Duomo","ll":[45.46391,9.19064],"e":0,"f":"","n":"","g":[["walk",13,0.97,""]],"q":0},{"t":"10:30","k":"숙소","l":"Hostmate Milano Freguglia-Guastalla","ll":[45.46186,9.20007],"e":0,"f":"","n":"리나테 공항으로 출발","g":[["walk",13,0.97,""]],"q":0},{"t":"11:00","k":"리나테 공항","l":"Aeroporto di Milano Linate","ll":[45.46279,9.27538],"e":0,"f":"t","n":"지하철 25분 · 13:05 출발","g":[["walk",10,0.78,""],["metro",0,0,"M4"]],"q":0},{"t":"14:40","k":"브뤼셀 공항","l":"Brussels Airport-Zaventem","ll":[50.89837,4.48249],"e":0,"f":"t","n":"입국심사 · 수하물 수취","g":[["fly",0,0,""]],"q":0},{"t":"16:00","k":"오줌싸개 동상","l":"Manneken Pis","ll":[50.84498,4.34999],"e":0,"f":"","n":"공항에서 기차, 숙소 가는 길에 경유","g":[["rail",23,0,"IC"],["walk",9,0.67,""]],"q":0},{"t":"16:30","k":"숙소","l":"Bedford Hotel & Congress Centre","ll":[50.84422,4.34742],"e":0,"f":"","n":"체크인","g":[["walk",3,0.26,""]],"q":0},{"t":"17:00","k":"그랑플라스","l":"Grand-Place","ll":[50.84672,4.35247],"e":1,"f":"","n":"","g":[["walk",7,0.52,""]],"q":0},{"t":"17:00","k":"성 미카엘과 성녀 구둘라 대성당","l":"Cathédrale Saints-Michel-et-Gudule","ll":[50.84784,4.36006],"e":1,"f":"","n":"","g":[["walk",8,0.64,""]],"q":0},{"t":"17:30","k":"브뤼셀 공원","l":"Parc de Bruxelles","ll":[50.84459,4.36365],"e":1,"f":"","n":"","g":[["walk",9,0.66,""]],"q":0},{"t":"17:30","k":"브뤼셀 왕궁","l":"Palais Royal de Bruxelles","ll":[50.8425,4.36227],"e":1,"f":"","n":"","g":[["walk",6,0.44,""]],"q":0},{"t":"18:00","k":"승리의 성모 성당","l":"Notre-Dame des Victoires au Sablon","ll":[50.84033,4.35619],"e":1,"f":"","n":"경유","g":[["walk",8,0.56,""]],"q":0},{"t":"18:00","k":"연방법원 · 대관람차","l":"Palais de Justice · The View","ll":[50.8374,4.3526],"e":1,"f":"","n":"","g":[["walk",6,0.48,""]],"q":0},{"t":"19:00","k":"악기 박물관","l":"Musée des Instruments de Musique","ll":[50.84283,4.35909],"e":1,"f":"","n":"","g":[["walk",11,0.86,""]],"q":0},{"t":"19:00","k":"예술의 언덕","l":"Mont des Arts","ll":[50.84386,4.35676],"e":1,"f":"","n":"","g":[["walk",4,0.33,""]],"q":0},{"t":"21:00","k":"그랑플라스","l":"Grand-Place","ll":[50.84672,4.35247],"e":1,"f":"","n":"야경","g":[["walk",7,0.54,""]],"q":0},{"t":"21:00","k":"생 위베르 갤러리","l":"Galeries Royales Saint-Hubert","ll":[50.84819,4.35512],"e":1,"f":"","n":"","g":[["walk",4,0.3,""]],"q":0},{"t":"21:30","k":"숙소","l":"Bedford Hotel & Congress Centre","ll":[50.84422,4.34742],"e":1,"f":"","n":"숙소 복귀","g":[["walk",11,0.81,""]],"q":0}],"x":[{"i":0,"t":"07:30","s":"기상","c":"숙소"},{"i":15,"t":"19:30","s":"저녁","c":"식사"}],"skip":[0,1,2,3,4]}]};
-const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const CN={es:'스페인',fr:'프랑스',mc:'모나코',it:'이탈리아',ch:'스위스',be:'벨기에'};
-const NAVY='#1b2f45',CO='#e8593b',MCOL={walk:NAVY,rail:CO,bus:CO,tram:CO,metro:CO,tour:CO,car:CO,cable:CO,funi:CO,fly:NAVY};
-const MN={walk:'도보',rail:'기차',bus:'버스',tram:'트램',metro:'지하철',tour:'투어 차량',car:'택시',cable:'케이블카',funi:'푸니쿨라',fly:'비행기'};
-const FIRST={bcn:1,msr:5,gir:5,nce:6,mco:7,eze:8,mnt:8,vtm:9,mil:9,lug:11,mnz:12,bgy:12,com:13};
-const WD={'월':'월요일','화':'화요일','수':'수요일','목':'목요일','금':'금요일','토':'토요일','일':'일요일'};
-const days=T.days,N=days.length;let cur=0,lastDay=1;
-
-const chunks={};let tindex=null;
-const getIndex=()=>tindex||(tindex=fetch('tindex.json').then(r=>r.json()));
-const b64=t=>{const s=atob(t.trim()),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
-const getChunk=k=>chunks[k]||(chunks[k]=fetch('t/'+k+'.txt').then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>new Response(new Blob([b64(t)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
-let pending=0;const busy=d=>{pending+=d;$('load').hidden=pending<=0};
-maplibregl.addProtocol('pack',async(p)=>{
-  const path=p.url.slice(7);busy(1);
-  try{
-    if(path.startsWith('t/')){const ix=await getIndex(),e=ix[path.slice(2)];if(!e)throw Object.assign(new Error('no tile'),{status:404});const b=await getChunk(e[0]);return{data:b.slice(e[1],e[1]+e[2])}}
-    if(path.startsWith('g/')){const[,fs,rg]=path.split('/');const f=decodeURIComponent(fs).split(',')[0].trim().toLowerCase().replace(/ /g,'-');const r=await fetch('g/'+f+'-'+rg+'.txt');return{data:r.ok?b64(await r.text()).buffer:new ArrayBuffer(0)}}
-    return{data:new ArrayBuffer(0)}
-  }finally{busy(-1)}
-});
-
-const curve=(a,b,bend)=>{const pts=[];for(let i=0;i<=24;i++){const t=i/24,mx=(a[0]+b[0])/2-(b[1]-a[1])*bend,my=(a[1]+b[1])/2+(b[0]-a[0])*bend;pts.push([(1-t)**2*a[0]+2*(1-t)*t*mx+t*t*b[0],(1-t)**2*a[1]+2*(1-t)*t*my+t*t*b[1]])}return pts};
-const C=Object.fromEntries(Object.entries(T.cities).map(([k,c])=>[k,{name:c[0],ll:[c[2],c[1]]}]));
-const legsFC={type:'FeatureCollection',features:[]};
-let RT={};
-const ext=[{from:[C.bcn.ll[0]+1.6,C.bcn.ll[1]-0.9],to:C.bcn.ll,label:'인천에서 · 1/8 18:25',d:1},{from:C.mil.ll,to:[C.mil.ll[0]-1.6,C.mil.ll[1]+1.1],label:'브뤼셀로 · 1/21 13:05',d:14}];
-ext.forEach(e=>legsFC.features.push({type:'Feature',properties:{m:'fly',d:e.d,c:MCOL.fly},geometry:{type:'LineString',coordinates:curve(e.from,e.to,.1)}}));
-const citiesFC={type:'FeatureCollection',features:Object.entries(C).map(([k,c])=>({type:'Feature',properties:{k,name:c.name,big:['bcn','nce','mil'].includes(k)?1:0},geometry:{type:'Point',coordinates:c.ll}})).concat(ext.map(e=>({type:'Feature',properties:{k:'',name:e.label,big:0,ext:1},geometry:{type:'Point',coordinates:e.d===1?e.from:e.to}})))};
-const allBounds=()=>{const b=new maplibregl.LngLatBounds();Object.values(C).forEach(c=>b.extend(c.ll));b.extend(ext[0].from);return b};
-const pad=()=>{const w=$('map').clientWidth,s=w<420,p=s?22:Math.round(w*.07);return{top:p+(s?6:14),bottom:p+(s?0:10),left:p,right:p+(s?12:30)}};
-
-const map=new maplibregl.Map({container:'map',style:'style.json',bounds:allBounds(),fitBoundsOptions:{padding:40},minZoom:4,maxZoom:17,
-  localIdeographFontFamily:"TripMap,'Apple SD Gothic Neo','Malgun Gothic',sans-serif",attributionControl:false});
-if(map.style&&map.style.glyphManager)map.style.glyphManager._doesCharSupportLocalGlyph=()=>true;
-const fontReady=Promise.race([document.fonts.load('900 24px TripMap','가A1'),new Promise(r=>setTimeout(r,4000))]).catch(()=>{});
-map.on('error',e=>{const m=e&&e.error&&e.error.message;if(m!=='no tile')console.warn('map',m)});
-let moved=false; // 직접 움직인 화면은 전체화면을 켜고 꺼도 그대로 둠
-map.on('movestart',e=>{if(e.originalEvent)moved=true});
-new ResizeObserver(()=>map.resize()).observe($('map'));
-const cell=document.querySelector('.map-cell'),isFull=()=>cell.classList.contains('full');
-function setFull(on){
-  if(on===isFull())return;
-  cell.classList.toggle('full',on);$('zFull').setAttribute('aria-label',on?'전체화면 끝내기':'전체화면');
-  map.resize();if(!moved)drawMap(true);
-  try{if(on){const q=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(q)q.catch(()=>{})}
-    else if(document.fullscreenElement){const q=document.exitFullscreen();if(q)q.catch(()=>{})}}catch(e){}
-}
-$('zFull').onclick=()=>setFull(!isFull());
-let wasFs=false;
-document.addEventListener('fullscreenchange',()=>{const fs=!!document.fullscreenElement;if(wasFs&&!fs)setFull(false);wasFs=fs;
-  if(fs)setTimeout(()=>{map.resize();if(!moved)drawMap(true)},150)});
-
-const short=s=>s.split(' · ')[0].replace(/ \(.*\)$/,'');
-const grp=d=>{const g=[];d.s.forEach((s,i)=>{const k=s.ll.join();let x=g.find(o=>o.k===k);if(!x)g.push(x={k,id:i,s,n:[],e:s.e});x.n.push(i+1)});return g};
-// 번호 표시: 한 번 들르면 원, 여러 번이면 알약
-const BH=16,BW={};
-function badge(n,f){
-  f='';const id='b'+n;if(BW[id])return id;
-  const Z=4,F=(n.length>1?'700 9.2px':'700 10.5px')+' TripSans,sans-serif',c=document.createElement('canvas'),x=c.getContext('2d');
-  x.font=F;const w=n.length>2?Math.ceil(x.measureText(n).width/2+5)*2:BH;
-  c.width=w*Z;c.height=BH*Z;x.scale(Z,Z);x.font=F;x.textAlign='center';
-  const pill=(i,col)=>{x.beginPath();x.roundRect(i,i,w-2*i,BH-2*i,BH/2-i);x.fillStyle=col;x.fill()};
-  if(f==='t'){pill(.6,NAVY);pill(2.6,'#fff')}else{pill(0,'#fff');pill(1.2,NAVY)}
-  const m=x.measureText(n);x.fillStyle=f==='t'?NAVY:'#fff';x.fillText(n,w/2,BH/2+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);
-  map.addImage(id,x.getImageData(0,0,c.width,c.height),{pixelRatio:Z});BW[id]=w;return id;
-}
-const dayFC=d=>({type:'FeatureCollection',features:grp(d).map(o=>({type:'Feature',id:o.id,properties:{b:badge(o.n.join('·'),o.s.f),hw:Math.min(12,Math.ceil((BW[badge(o.n.join('·'),o.s.f)]-BH)/6)),name:short(o.s.k),part:o.e?'e':'d',f:o.s.f},geometry:{type:'Point',coordinates:[o.s.ll[1],o.s.ll[0]]}}))});
-const legFeat=(n,i)=>(RT[n+'-'+i]||[]).map(([m,c])=>({type:'Feature',properties:{m,c:MCOL[m]},geometry:{type:'LineString',coordinates:m==='fly'?curve(c[0],c[1],.18):c}}));
-const dayLine=d=>({type:'FeatureCollection',features:d.s.flatMap((s,i)=>i?legFeat(d.n,i):[])});
-let shown=null;
-function spread(){
-  if(!ready||!cur)return;const g=shown||(shown=grp(days[cur-1])),p=g.map(o=>{const q=map.project([o.s.ll[1],o.s.ll[0]]);return{x:q.x,y:q.y,ox:q.x,oy:q.y,h:(BW[badge(o.n.join('·'),o.s.f)]-BH)/2}});
-  for(let k=0;k<80;k++){let mv=false;for(let i=0;i<p.length;i++)for(let j=i+1;j<p.length;j++){
-    const a=p[i],b=p[j],dx=b.x-a.x,ex=Math.sign(dx)*Math.max(0,Math.abs(dx)-a.h-b.h),ey=b.y-a.y,d=Math.hypot(ex,ey),need=BH+1.5;
-    if(d<need){const ux=d<.01?0:ex/d,uy=d<.01?1:ey/d,m=(need-d)/2+.1;a.x-=ux*m;a.y-=uy*m;b.x+=ux*m;b.y+=uy*m;mv=true}}if(!mv)break}
-  const lead=[];const fc=dayFC(days[cur-1]);fc.features.forEach((f,i)=>{const q=p[i];if(Math.hypot(q.x-q.ox,q.y-q.oy)>1){const l=map.unproject([q.x,q.y]),t=f.geometry.coordinates;f.geometry.coordinates=[l.lng,l.lat];if(Math.hypot(q.x-q.ox,q.y-q.oy)>7)lead.push({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[t,[l.lng,l.lat]]}})}});
-  map.getSource('stops').setData(fc);map.getSource('lead').setData({type:'FeatureCollection',features:lead});
-}
-const empty={type:'FeatureCollection',features:[]};
-let ready=false,hlId=-1;
-map.on('load',async()=>{
-  // 13단계 건물 타일을 한 단계 넓은 화면(11~13)에서도 씀
-  map.addSource('bld',{type:'vector',tiles:['pack://t/b{z}/{x}/{y}'],minzoom:13,maxzoom:13});map.getSource('bld').tileSize=128;
-  map.addLayer({id:'building-far',type:'fill',source:'bld','source-layer':'building',minzoom:11.3,maxzoom:14.1,paint:{'fill-opacity':['step',['zoom'],1,13,0],'fill-color':['interpolate',['linear'],['zoom'],11.3,'#d8dee1',12.8,'#c2cbd0'],'fill-antialias':true}},'road-local');
-  await fontReady;
-  map.addSource('legs',{type:'geojson',data:legsFC});map.addSource('cities',{type:'geojson',data:citiesFC});
-  map.addSource('stops',{type:'geojson',data:empty});map.addSource('lead',{type:'geojson',data:empty});
-  {const cv=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');f(x);return x.getImageData(0,0,w,h)};
-  map.addImage('chev',cv(20,20,x=>{x.strokeStyle='#fff';x.lineWidth=2.6;x.lineCap=x.lineJoin='round';x.beginPath();x.moveTo(8,6);x.lineTo(12.5,10);x.lineTo(8,14);x.stroke()}),{pixelRatio:2})}map.addSource('route',{type:'geojson',data:empty,tolerance:.05});
-  map.addLayer({id:'legs-casing',type:'line',source:'legs',filter:['!=',['get','m'],'fly'],paint:{'line-color':'#fff','line-width':5.5,'line-opacity':.9},layout:{'line-cap':'round','line-join':'round'}});
-  map.addLayer({id:'legs',type:'line',source:'legs',filter:['!=',['get','m'],'fly'],paint:{'line-color':CO,'line-width':3},layout:{'line-cap':'round','line-join':'round'}});
-  map.addLayer({id:'legs-fly',type:'line',source:'legs',filter:['==',['get','m'],'fly'],paint:{'line-color':NAVY,'line-width':1.6,'line-dasharray':[2,2.4],'line-opacity':.7}});
-  map.addLayer({id:'cities',type:'circle',source:'cities',filter:['!',['has','ext']],paint:{'circle-radius':['case',['==',['get','big'],1],7.5,5],'circle-color':'#fff','circle-stroke-color':NAVY,'circle-stroke-width':2.2}});
-  map.addLayer({id:'cities-lab',type:'symbol',source:'cities',layout:{'text-field':['get','name'],'text-font':['Noto Sans Bold'],'text-size':['case',['==',['get','big'],1],16,['has','ext'],12,13.5],'text-offset':[0,1.2],'text-anchor':'top','text-padding':2},paint:{'text-color':'#14202b','text-halo-color':'#fff','text-halo-width':2}});
-  map.addLayer({id:'route-casing',type:'line',source:'route',filter:['!=',['get','m'],'fly'],paint:{'line-color':'#fff','line-width':['interpolate',['linear'],['zoom'],8,4,11,5.6,14,7.6,17,11]},layout:{'line-cap':'round','line-join':'round'}});
-  map.addLayer({id:'route-ride',type:'line',source:'route',filter:['!',['in',['get','m'],['literal',['walk','fly']]]],paint:{'line-color':CO,'line-width':['interpolate',['linear'],['zoom'],8,2.4,11,3.3,14,4.6,17,7.5]},layout:{'line-cap':'round','line-join':'round'}});
-  map.addLayer({id:'route',type:'line',source:'route',filter:['==',['get','m'],'walk'],paint:{'line-color':NAVY,'line-width':['interpolate',['linear'],['zoom'],8,1.7,11,2.6,14,3.9,17,6.5]},layout:{'line-cap':'round','line-join':'round'}});
-  map.addLayer({id:'route-dir',type:'symbol',source:'route',minzoom:12.5,filter:['!=',['get','m'],'fly'],layout:{'symbol-placement':'line','symbol-spacing':115,'icon-image':'chev','icon-size':['interpolate',['linear'],['zoom'],13,.85,17,1.4],'icon-allow-overlap':true,'icon-ignore-placement':true}});
-  map.addLayer({id:'lead',type:'line',source:'lead',paint:{'line-color':NAVY,'line-width':1.2,'line-opacity':.55}});
-  map.addLayer({id:'route-fly',type:'line',source:'route',filter:['==',['get','m'],'fly'],paint:{'line-color':NAVY,'line-width':1.6,'line-dasharray':[2,2.4],'line-opacity':.7}});
-  map.addLayer({id:'stops-lab',type:'symbol',source:'stops',layout:{'text-field':['get','name'],'text-font':['Noto Sans Bold'],'text-size':13,'text-variable-anchor-offset':['match',['get','hw'],1,['literal',['left',[1.15,0],'right',[-1.15,0],'top',[0,.75],'bottom',[0,-.75]]],2,['literal',['left',[1.38,0],'right',[-1.38,0],'top',[0,.75],'bottom',[0,-.75]]],3,['literal',['left',[1.62,0],'right',[-1.62,0],'top',[0,.75],'bottom',[0,-.75]]],4,['literal',['left',[1.85,0],'right',[-1.85,0],'top',[0,.75],'bottom',[0,-.75]]],5,['literal',['left',[2.08,0],'right',[-2.08,0],'top',[0,.75],'bottom',[0,-.75]]],6,['literal',['left',[2.31,0],'right',[-2.31,0],'top',[0,.75],'bottom',[0,-.75]]],7,['literal',['left',[2.54,0],'right',[-2.54,0],'top',[0,.75],'bottom',[0,-.75]]],8,['literal',['left',[2.77,0],'right',[-2.77,0],'top',[0,.75],'bottom',[0,-.75]]],9,['literal',['left',[3.0,0],'right',[-3.0,0],'top',[0,.75],'bottom',[0,-.75]]],10,['literal',['left',[3.23,0],'right',[-3.23,0],'top',[0,.75],'bottom',[0,-.75]]],11,['literal',['left',[3.46,0],'right',[-3.46,0],'top',[0,.75],'bottom',[0,-.75]]],12,['literal',['left',[3.69,0],'right',[-3.69,0],'top',[0,.75],'bottom',[0,-.75]]],['literal',['left',[0.92,0],'right',[-0.92,0],'top',[0,.75],'bottom',[0,-.75]]]],'text-justify':'auto','text-padding':3},paint:{'text-color':'#14202b','text-halo-color':'#fff','text-halo-width':2.2}});
-  map.addLayer({id:'stops',type:'symbol',source:'stops',layout:{'icon-image':['get','b'],'icon-allow-overlap':true,'icon-padding':1}});
-  map.addLayer({id:'stops-hl',type:'symbol',source:'stops',filter:['==',['id'],-1],layout:{'icon-image':['get','b'],'icon-size':1.45,'icon-allow-overlap':true,'icon-ignore-placement':true}});
-  map.addLayer({id:'stops-hit',type:'circle',source:'stops',paint:{'circle-radius':14,'circle-opacity':0}});
-  map.on('zoomend',spread);
-  const pick=e=>{const k=e.features[0].properties.k;if(k&&FIRST[k])go(FIRST[k])};
-  map.on('click','cities',pick);map.on('click','cities-lab',pick);
-  ['cities','stops-hit'].forEach(l=>{map.on('mouseenter',l,()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave',l,()=>map.getCanvas().style.cursor='')});
-  map.on('mouseenter','stops-hit',e=>hl(e.features[0].id,true));map.on('mouseleave','stops-hit',()=>hl(-1,false));
-  map.on('click','stops-hit',e=>{const s=document.querySelector(`#st li[data-i="${e.features[0].id}"]`);if(s)s.scrollIntoView({block:'nearest',behavior:'smooth'})});
-  ready=true;map.getSource('legs').setData(legsFC);drawMap(true);
-});
-fetch('routes.json').then(r=>r.json()).then(j=>{RT=j;Object.keys(j).forEach(k=>{const[n,i]=k.split('-');if(+n===14&&+i>3)return;legsFC.features.push(...legFeat(n,i).filter(f=>{const c=f.geometry.coordinates,a=c[0],b=c[c.length-1];return ['rail','bus','tour','fly'].includes(f.properties.m)&&Math.hypot(a[0]-b[0],a[1]-b[1])>.07}))});if(ready){map.getSource('legs').setData(legsFC);if(cur)map.getSource('route').setData(dayLine(days[cur-1]))}});
-function hl(i,on){if(hlId>=0&&ready)map.setFilter('stops-hl',['==',['id'],-1]);document.querySelectorAll('#st li.on').forEach(x=>x.classList.remove('on'));hlId=-1;
-  if(on&&i>=0){hlId=cur?(grp(days[cur-1]).find(o=>o.n.includes(+i+1))||{id:+i}).id:+i;if(ready)map.setFilter('stops-hl',['==',['id'],hlId]);const s=document.querySelector(`#st li[data-i="${i}"]`);if(s)s.classList.add('on')}}
-
-function gurl(pts){const ll=pts.map(p=>p[1]+','+p[0]),wp=ll.slice(1,-1).slice(0,9);return'https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(ll[0])+'&destination='+encodeURIComponent(ll[ll.length-1])+(wp.length?'&waypoints='+encodeURIComponent(wp.join('|')):'')}
-function setMode(){const v=cur===0?'all':'day';document.querySelectorAll('.mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
-  const on=document.querySelector(`.mode button[data-v="${v}"]`),pill=$('pill');pill.style.left=on.offsetLeft+'px';pill.style.width=on.offsetWidth+'px'}
-function drawUI(){
-  setMode();$('prev').disabled=cur===0;$('next').disabled=cur===N;
-  $('qnum').innerHTML=cur?`#${cur}<small>/ ${N}</small>`:'&nbsp;';
-  $('barFill').style.width=(cur/N*100)+'%';
-  if(cur===0){
-    $('scoreNum').textContent='Route';$('scopeTxt').textContent='전체 경로';
-    $('gm').href=gurl(['bcn','nce','vtm','mil'].map(k=>C[k].ll));
-    $('dayline').innerHTML='<span>스페인 · 프랑스 · 모나코 · 이탈리아 · 스위스 · 벨기에</span>';
-    $('st').innerHTML=days.map(d=>`<li data-day="${d.n}"><span class="n">${d.n}</span><span class="g">${esc(d.city)}</span><span class="sub">${d.date} ${d.wd}</span></li>`).join('');
-    $('memo').innerHTML='<div class="legend"><span><i style="border-top-style:dashed;border-color:var(--ink)"></i>항공</span><span><i style="border-color:#e8593b"></i>기차 · 버스 · 차량</span></div>';
-    return}
-  const d=days[cur-1];
-  $('scoreNum').textContent=`${d.date} ${d.wd}`;$('scopeTxt').textContent=`Day ${d.n} · ${d.city}`;
-  $('gm').href=gurl(d.s.map(s=>[s.ll[1],s.ll[0]]));
-  $('dayline').innerHTML=`<b>${esc(d.city)}</b><span>${CN[d.cc]}</span>${d.flight?`<span>${esc(d.flight)}</span>`:''}`;
-  const TM={walk:'walking',car:'driving',tour:'driving'};
-  const xr=i=>(d.x||[]).filter(x=>x.i===i).map(x=>`<li class="ev"><span class="tm">${esc(x.t)}</span><span class="dot"></span><span class="et">${esc(x.s)}</span><span class="sub">${esc(x.c)}</span></li>`).join('');
-  $('st').innerHTML=d.s.map((s,i)=>{
-    let leg=xr(i);
-    if(i){const a=d.s[i-1],g=s.g,main=g.find(x=>x[0]!=='walk')||g[0],w=g.length===1&&main[0]==='walk';
-      const tx=w?`도보 ${main[1]}분 · ${main[2]<1?Math.round(main[2]*1000)+'m':main[2].toFixed(1)+'km'}`:g.map(x=>x[0]==='walk'?(x[1]>1?`도보 ${x[1]}분`:''):MN[x[0]]+(x[3]&&x[3].length<7?' '+x[3]:'')).filter(Boolean).join(' → ');
-      const url='https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(a.ll.join())+'&destination='+encodeURIComponent(s.ll.join())+'&travelmode='+(TM[main[0]]||'transit');
-      leg+=`<li class="leg" data-leg="${i}" style="--c:${main[0]==='fly'||main[0]==='walk'?'var(--ink)':CO}"><span>${esc(tx)}${s.q?' (수단 추정)':''}</span>${main[0]==='fly'?'':`<a href="${esc(url)}" target="_blank" rel="noopener" aria-label="이 구간 Google 지도 길찾기">↗</a>`}</li>`}
-    const cls=(s.f==='t'?'t':s.e?'e':'d')+(s.f==='a'?' a':'');
-    return leg+`<li data-i="${i}" tabindex="0"><span class="tm">${esc(s.t)}</span><span class="mark ${cls}">${i+1}</span><span class="g">${esc(s.k)}${s.l?` <span class="loc">(${esc(s.l)})</span>`:''}${s.n?`<span class="nt">${esc(s.n)}</span>`:''}</span>${s.f==='a'?'<span class="sub">위치 추정</span>':''}</li>`}).join('')+xr(d.s.length);
-  $('st').scrollTop=0;
-  $('memo').innerHTML=(d.todo.length?d.todo.map(t=>`<div>${esc(t[0])} <b>${esc(t[1])}</b></div>`).join(''):'')+(d.note?`<div>${esc(d.note)}</div>`:'')+`<div class="legend day"><span><i style="border-color:var(--ink)"></i>걷는 길</span><span><i style="border-color:${CO}"></i>타는 길</span></div>`;
-}
-function setLegs(d){const g=d==null?['literal',true]:['literal',false];
-  map.setFilter('legs',['all',['!=',['get','m'],'fly'],g]);map.setFilter('legs-casing',['all',['!=',['get','m'],'fly'],g]);map.setFilter('legs-fly',['all',['==',['get','m'],'fly'],g])}
-function drawMap(instant){
-  if(!ready)return;moved=false;hl(-1,false);
-  const opts={padding:pad(),duration:instant?0:1100,maxZoom:16};
-  if(cur===0){map.getSource('lead').setData(empty);map.getSource('stops').setData(empty);map.getSource('route').setData(empty);setLegs(null);
-    ['cities','cities-lab'].forEach(l=>map.setLayoutProperty(l,'visibility','visible'));map.fitBounds(allBounds(),opts);return}
-  const d=days[cur-1];shown=null;map.getSource('lead').setData(empty);map.getSource('stops').setData(dayFC(d));map.getSource('route').setData(dayLine(d));map.once('moveend',spread);setLegs(cur);
-  ['cities','cities-lab'].forEach(l=>map.setLayoutProperty(l,'visibility','none'));
-  const b=new maplibregl.LngLatBounds();d.s.forEach((s,i)=>{if(!(d.skip||[]).includes(i))b.extend([s.ll[1],s.ll[0]])});map.fitBounds(b,opts);
-}
-function go(n){n=Math.max(0,Math.min(N,n));if(n===cur)return;cur=n;if(n)lastDay=n;try{history.replaceState(null,'',n?'#day-'+n:'#all')}catch(e){}drawUI();drawMap(false)}
-
-// 날짜 고르기 시트
-function openSheet(){
-  const groups=[];days.forEach(d=>{const g=groups[groups.length-1];if(g&&g.cc===d.cc)g.d.push(d);else groups.push({cc:d.cc,d:[d]})});
-  $('shBody').innerHTML=`<div class="group"><div class="chips"><button class="chip" data-n="0" aria-pressed="${cur===0}">전체 경로<span>1/8 – 1/21</span></button></div></div>`+
-    groups.map(g=>`<div class="group"><h3>${CN[g.cc]}</h3><div class="chips">${g.d.map(d=>`<button class="chip" data-n="${d.n}" aria-pressed="${d.n===cur}">${esc(d.city)}<span>${d.date} ${d.wd}</span></button>`).join('')}</div></div>`).join('');
-  $('scrim').classList.add('open');setTimeout(()=>{const c=$('shBody').querySelector('[aria-pressed=true]');if(c)c.focus()},50)}
-const closeSheet=()=>$('scrim').classList.remove('open');
-$('scopeBtn').onclick=openSheet;$('shX').onclick=closeSheet;
-$('scrim').addEventListener('click',e=>{if(e.target===$('scrim'))closeSheet();const c=e.target.closest('.chip');if(c){go(+c.dataset.n);closeSheet()}});
-
-document.querySelector('.mode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;go(b.dataset.v==='all'?0:(cur||lastDay))});
-$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
-$('st').addEventListener('click',e=>{const s=e.target.closest('li');if(!s)return;if(s.dataset.day)return go(+s.dataset.day);if(s.dataset.leg){if(e.target.closest('a'))return;const b=new maplibregl.LngLatBounds();legFeat(cur,s.dataset.leg).forEach(f=>f.geometry.coordinates.forEach(c=>b.extend(c)));if(!b.isEmpty()){moved=true;map.fitBounds(b,{padding:pad(),duration:900,maxZoom:16.5})}return}if(s.dataset.i==null)return;const st=days[cur-1].s[+s.dataset.i];moved=true;map.flyTo({center:[st.ll[1],st.ll[0]],zoom:Math.max(map.getZoom(),15),duration:900});hl(s.dataset.i,true)});
-$('st').addEventListener('mouseover',e=>{const s=e.target.closest('li[data-i]');if(s)hl(s.dataset.i,true)});
-$('st').addEventListener('mouseleave',()=>hl(-1,false));
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('scrim').classList.contains('open'))closeSheet();else setFull(false);return}if($('scrim').classList.contains('open'))return;if(e.key==='ArrowLeft')go(cur-1);if(e.key==='ArrowRight')go(cur+1)});
-const fromHash=()=>{const m=/^#day-(\d+)$/.exec(location.hash);return m?Math.min(N,+m[1]):0};
-window.addEventListener('hashchange',()=>{const n=fromHash();if(n!==cur)go(n)});
-window.addEventListener('resize',setMode);
-cur=fromHash();if(cur)lastDay=cur;drawUI();
-document.fonts&&document.fonts.ready.then(setMode);
-}
-</script>
+<script src="app/common.js"></script>
+<script src="app/hub.js"></script>
 </body>
 </html>
